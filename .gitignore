@@ -5,9 +5,8 @@
 .DS_Store
 /build/
 /app/build/
-/captures/
+captures/
 .externalNativeBuild/
 .cxx/
 *.apk
-*.ap_
 *.aab
