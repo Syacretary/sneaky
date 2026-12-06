@@ -186,6 +186,49 @@ object GhostScripts {
                 document.addEventListener(evt, block, true);
             }
 
+            // Lock window dimensions & block resize events (split-screen, floating window, rotation).
+            const nativeInnerW = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+            const nativeInnerH = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+            let lockedW = 0;
+            let lockedH = 0;
+            const captureInitialSize = () => {
+                if (lockedW > 0 && lockedH > 0) return;
+                try {
+                    const w = nativeInnerW && nativeInnerW.get ? nativeInnerW.get.call(window) : window.innerWidth;
+                    const h = nativeInnerH && nativeInnerH.get ? nativeInnerH.get.call(window) : window.innerHeight;
+                    if (w > 0 && h > 0) {
+                        lockedW = w;
+                        lockedH = h;
+                    }
+                } catch (_) {}
+            };
+            captureInitialSize();
+
+            const getLockedW = () => { captureInitialSize(); return lockedW || 412; };
+            const getLockedH = () => { captureInitialSize(); return lockedH || 915; };
+
+            defineGetter(window, 'innerWidth', getLockedW);
+            defineGetter(window, 'outerWidth', getLockedW);
+            defineGetter(window, 'innerHeight', getLockedH);
+            defineGetter(window, 'outerHeight', getLockedH);
+
+            window.addEventListener('resize', block, true);
+            document.addEventListener('resize', block, true);
+            if (window.visualViewport) {
+                defineGetter(window.visualViewport, 'width', getLockedW);
+                defineGetter(window.visualViewport, 'height', getLockedH);
+                window.visualViewport.addEventListener('resize', block, true);
+            }
+
+            // Suppress redundant window-level focus re-entry signals after initial load.
+            let initialFocusSeen = false;
+            window.addEventListener('focus', (e) => {
+                if (e.target === window || e.target === document) {
+                    if (initialFocusSeen) return block(e);
+                    initialFocusSeen = true;
+                }
+            }, true);
+
             // Block background clipboard reading so apps cannot spy on clipboard from other apps.
             if (navigator.clipboard) {
                 const denyClipboard = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
